@@ -183,13 +183,13 @@ if errors:
     sys.exit(1)
 
 # ---------- xuất ----------
-ing_out = {k: dict(n=v['n'], a=v['a'], u=v['u'], g=v['g'], k=v['k'], p=v['p'], pan=v['pan']) for k, v in ING.items()}
+ing_out = {k: dict(n=v['n'], a=v['a'], u=v['u'], g=v['g'], k=v['k'], p=v['p'], t=v['t'], pan=v['pan']) for k, v in ING.items()}
 data = dict(ing=ing_out, rec=recipes)
 blob = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 
 tpl = open(os.path.join(SRC, 'template.html'), encoding='utf-8').read()
 css = open(os.path.join(SRC, 'style.css'), encoding='utf-8').read()
-js = open(os.path.join(SRC, 'app.js'), encoding='utf-8').read()
+js = '\n'.join(open(os.path.join(SRC, f), encoding='utf-8').read() for f in ('app.js', 'plan.js', 'init.js'))
 html = tpl.replace('/*CSS*/', css).replace('/*JS*/', js).replace('/*DATA*/', 'const DATA=' + blob + ';')
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(html)
 

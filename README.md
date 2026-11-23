@@ -17,3 +17,8 @@ Món quốc tế nằm ở `src/recipes/qt_*.txt`: thêm cột thứ 12 là mã 
 Sửa/thêm món: thêm một dòng vào `src/recipes/*.txt` theo định dạng
 `Tên|nhóm|cách|vai|phút|khó|số phần|id:lượng id:lượng …|bước 1; bước 2; …|mẹo|thay thế` rồi chạy `build.py`.
 Calo được tính tự động từ nguyên liệu, danh sách đi chợ cũng lấy từ đó.
+
+## Thực đơn và bộ giải calo
+- `src/plan.js`: chọn calo mục tiêu (đạt khi trong ±100 kcal), thực đơn cả ngày, cả tuần, bộ giải chọn món và chỉnh khẩu phần.
+- `src/app.js`: giao diện chung; `src/init.js`: khởi động. `build.py` ghép ba file này vào `index.html`.
+- Mục trong thực đơn tuần lưu dạng `id` hoặc `id~1.5` (1,5 phần), dữ liệu cũ vẫn đọc được.

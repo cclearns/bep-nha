@@ -44,10 +44,11 @@ const TIPS_OK = new Set(['toi', 'hanh_tim', 'hanh_la', 'ot', 'gung']);
 /* ============ trạng thái ============ */
 const KEY = 'bepnha.v1';
 const DEF = { people: 3, target: 1800, phase: null, auto: false, cycle: { start: '', len: 28, per: 5 }, moods: [], diet: {}, fav: {}, basket: {}, plan: {}, fridge: null,
-  bought: {}, hist: {}, hidePantry: true, incPlan: true, tab: 'mon', optCycle: true, optQuick: false, theme: 'auto' };
+  bought: {}, hist: {}, hidePantry: true, incPlan: true, tab: 'mon', optCycle: true, optQuick: false, theme: 'auto', planView: 'ngay', dayOpts: { mode: 'diverse', snack: false, bento: false, batch: false }, day: null };
 let S;
 try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEF }; }
 S.cycle = { ...DEF.cycle, ...(S.cycle || {}) };
+S.dayOpts = { ...DEF.dayOpts, ...(S.dayOpts || {}) };
 if (!S.fridge) S.fridge = Object.fromEntries([...TIPS_OK].map(i => [i, 1]));
 let saveT;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 150); };
@@ -61,6 +62,7 @@ const isoDay = d => { const x = d || new Date(); return `${x.getFullYear()}-${St
 const daysAgo = iso => Math.floor((new Date(isoDay() + 'T00:00:00') - new Date(iso + 'T00:00:00')) / 864e5);
 const toggle = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const xfmt = x => '×' + String(+(+x).toFixed(2)).replace('.', ',');
 const nfmt = n => Math.round(n).toLocaleString('vi-VN');
 const isSeas = id => ING[id].a === 'gv' || ING[id].pan;
 const qtxt = (x, sp) => { const k = sp ? 4 : 2, q = Math.max(1 / k, Math.round(x * k) / k), w = Math.floor(q), f = q - w, fs = { 0: '', .25: '¼', .5: '½', .75: '¾' }[f]; return (w || '') + fs; };
@@ -249,109 +251,16 @@ function showModal() {
   if (!M) { el.innerHTML = ''; document.body.style.overflow = ''; return; }
   document.body.style.overflow = 'hidden';
   const keep = el.querySelector('.content')?.scrollTop || 0;
-  el.innerHTML = { dish: dishModal, plan: planModal, pick: pickModal, settings: settingsModal }[M.type]();
+  el.innerHTML = { dish: dishModal, plan: planModal, pick: pickModal, settings: settingsModal, dayto: dayToModal }[M.type]();
   const c = el.querySelector('.content'); if (c) c.scrollTop = keep;
 }
 function closeModal() { M = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); showModal(); render(); }
-
-/* ============ thêm vào thực đơn ============ */
-const pget = (d, s) => ((S.plan[d] || {})[s]) || [];
-function padd(d, s, id) { (S.plan[d] = S.plan[d] || {})[s] = [...pget(d, s), id]; save(); }
-function prem(d, s, id) { const a = pget(d, s).slice(), i = a.indexOf(id); if (i >= 0) a.splice(i, 1); (S.plan[d] = S.plan[d] || {})[s] = a; save(); }
-function planModal() {
-  const r = BY[M.id];
-  return `<div class="ov" data-act="closeov"><div class="dlg" role="dialog" aria-modal="true"><header><h2>📅 Thêm “${esc(r.n)}” vào…</h2><button class="iconbtn" data-act="close">✕</button></header>
-  <div class="content"><p class="note">Bấm vào ô để thêm. Bấm lại để thêm lần nữa, ví dụ nấu 2 bữa.</p>
-  <div style="display:grid;grid-template-columns:auto repeat(3,1fr);gap:6px;align-items:center">
-  <span></span>${SLOTS.map(s => `<b style="text-align:center;font-size:13px">${s[2]} ${s[1]}</b>`).join('')}
-  ${DAYS.map((dn, d) => `<b style="font-size:13px">${dn}</b>${SLOTS.map(s => { const c = pget(d, s[0]).filter(x => x === r.id).length; return `<button class="btn sm ${c ? 'leaf' : ''}" data-act="padd" data-d="${d}" data-s="${s[0]}" data-id="${r.id}">${c ? '✓ ' + (c > 1 ? '×' + c : '') : '+'}</button>`; }).join('')}`).join('')}</div></div>
-  <footer><button class="btn primary" data-act="close">Xong</button></footer></div></div>`;
-}
-function pickModal() {
-  const { d, s, q, g } = M, ctx = { ph: curPhase(), moods: [] };
-  let L = REC.filter(r => dietOK(r) && (!g || r.g === g) && (!q || q.split(/\s+/).every(t => r._s.includes(norm(t)))));
-  L = L.map(r => [score(r, ctx) + (r.ml.includes(s) ? 2 : -1), r]).sort((a, b) => b[0] - a[0]).slice(0, 40).map(x => x[1]);
-  return `<div class="ov" data-act="closeov"><div class="dlg" role="dialog" aria-modal="true"><header><h2>${SLOTS.find(x => x[0] === s)[2]} ${DAYS[d]} · ${SLOTS.find(x => x[0] === s)[1]}</h2><button class="iconbtn" data-act="close">✕</button></header>
-  <div class="content"><div class="search" style="margin-bottom:10px"><input id="pq" type="search" placeholder="Tìm món…" value="${esc(q)}"></div>
-  <div class="chips" style="margin-bottom:10px">${chip('pg', 'data-v=""', !g, 'Tất cả')}${GROUPS.map(x => chip('pg', `data-v="${x[0]}"`, g === x[0], x[1] + ' ' + x[2])).join('')}</div>
-  <div id="plist">${pickList(L, d, s)}</div></div><footer><button class="btn primary" data-act="close">Xong</button></footer></div></div>`;
-}
-const pickList = (L, d, s) => `<div class="dish-row"><span class="nm">🍚 ${esc(BY[RICE].n)} · ${BY[RICE].k} kcal</span><button class="btn sm" data-act="padd" data-d="${d}" data-s="${s}" data-id="${RICE}" data-keep="1">+ Thêm</button></div>` +
-  L.map(r => `<div class="dish-row"><span class="nm" data-act="open" data-id="${r.id}">${GM[r.g].e} ${esc(r.n)}<br><span class="note">${r.t}' · ${r.k} kcal · ${MM[r.m]}</span></span><button class="btn sm" data-act="padd" data-d="${d}" data-s="${s}" data-id="${r.id}" data-keep="1">+ Thêm</button></div>`).join('');
-
-/* ============ Thực đơn tuần ============ */
-function dayTotals(d) {
-  let k = 0, p = 0; for (const s of SLOTS) for (const id of pget(d, s[0])) { const r = BY[id]; if (r) { k += r.k; p += r.p; } } return { k, p };
-}
-function slotHTML(d, s) {
-  const ids = pget(d, s[0]), cnt = {}; ids.forEach(i => cnt[i] = (cnt[i] || 0) + 1);
-  return `<div class="slot"><div class="sh"><span>${s[2]} ${s[1]}</span><span>${nfmt(ids.reduce((a, i) => a + (BY[i]?.k || 0), 0))} kcal</span></div>
-  ${Object.entries(cnt).map(([id, c]) => { const r = BY[id]; return r ? `<div class="pitem"><span class="nm" data-act="open" data-id="${id}">${GM[r.g].e} ${esc(r.n)}${c > 1 ? ` <b>×${c}</b>` : ''}</span><span class="k">${r.k * c}</span><button class="xbtn" data-act="prem" data-d="${d}" data-s="${s[0]}" data-id="${id}" aria-label="Bỏ món">✕</button></div>` : ''; }).join('')}
-  <button class="addbtn" data-act="pick" data-d="${d}" data-s="${s[0]}">＋ Thêm món</button></div>`;
-}
-function viewPlan() {
-  const todayIdx = (new Date().getDay() + 6) % 7, ph = curPhase();
-  const tot = DAYS.map((_, d) => dayTotals(d)), filled = tot.filter(t => t.k > 0), avg = filled.length ? filled.reduce((a, t) => a + t.k, 0) / filled.length : 0;
-  const gcount = {}; for (let d = 0; d < 7; d++) for (const s of SLOTS) for (const id of pget(d, s[0])) { const r = BY[id]; if (r && (r.r === 'man' || r.r === 'bat')) gcount[r.g] = (gcount[r.g] || 0) + 1; }
-  const nDishes = tot.reduce((a, t) => a + (t.k > 0 ? 1 : 0), 0);
-  return `<div class="h-sec"><h2>Thực đơn tuần</h2><p>Mục tiêu ${nfmt(S.target)} kcal/người/ngày · <a href="#" data-act="settings">đổi</a></p></div>
-  <div class="panel noprint" style="margin-bottom:14px"><div class="row"><button class="btn primary" data-act="auto">✨ Gợi ý tự động cả tuần</button><button class="btn" data-act="autokeep">Chỉ điền ô trống</button>
-  <button class="btn" data-act="plan2shop">🛒 Lập danh sách đi chợ</button><button class="btn" data-act="plancopy">📋 Sao chép</button><button class="btn" data-act="print">🖨 In</button><button class="btn danger" data-act="plannew">Xóa tuần</button></div>
-  <div class="row" style="margin-top:10px"><label class="switch" style="padding:0"><input type="checkbox" data-bind="optQuick" ${S.optQuick ? 'checked' : ''}> Ưu tiên món nhanh (≤ 30 phút)</label>
-  <label class="switch" style="padding:0"><input type="checkbox" data-bind="optCycle" ${S.optCycle ? 'checked' : ''} ${ph ? '' : 'disabled'}> Ưu tiên theo chu kỳ ${ph ? `(${PH[ph].e} ${PH[ph].s})` : '(chưa chọn giai đoạn ở tab Hôm nay)'}</label></div>
-  ${filled.length ? `<div class="sum" style="margin-top:12px"><span><b>${nfmt(avg)}</b> kcal/ngày TB</span><span><b>${nDishes}</b>/7 ngày đã lên món</span>${Object.entries(gcount).sort((a, b) => b[1] - a[1]).map(([g, c]) => `<span class="tag">${GM[g].e} ${GM[g].n} ×${c}</span>`).join('')}</div>` : ''}</div>
-  <div class="pgrid">${DAYS.map((dn, d) => { const t = tot[d], pc = Math.min(130, t.k / S.target * 100); return `<div class="day ${d === todayIdx ? 'today' : ''}"><h3>${dn}${d === todayIdx ? ' · hôm nay' : ''}<small>${nfmt(t.k)} kcal · ${t.p} g đạm</small></h3>
-  <div class="kcalbar" title="${nfmt(t.k)} / ${nfmt(S.target)} kcal"><i class="${t.k > S.target * 1.15 ? 'over' : t.k < S.target * .8 ? 'low' : ''}" style="width:${Math.min(100, pc)}%"></i></div>${SLOTS.map(s => slotHTML(d, s)).join('')}</div>`; }).join('')}</div>
-  <p class="disc">Calo tính cho 1 người, theo phần ăn trong công thức. Chỉ mang tính tham khảo, không thay thế tư vấn dinh dưỡng.</p>`;
-}
-function autoPlan(keep) {
-  const ph = S.optCycle ? curPhase() : null, ctx = { ph, moods: [], quick: S.optQuick };
-  const pool = REC.filter(dietOK), has = f => pool.filter(f);
-  const mains = has(r => r.r === 'man'), veg = has(r => r.r === 'rau' || (r.r === 'kem' && r.g === 'rau')), soups = has(r => r.r === 'canh'), bowls = has(r => r.r === 'bat' && r.id !== RICE);
-  const bfast = has(r => r.ml.includes('sang') && (r.r === 'bat' || r.g === 'trung') && r.id !== RICE);
-  if (!mains.length && !bowls.length) { toast('Chế độ ăn hiện tại loại hết món, hãy nới bộ lọc'); return; }
-  const base = ['ca', 'heo', 'ga', 'bo', 'trung', 'dauhu', 'haisan', 'ca', 'heo', 'ga', 'vit', 'dauhu', 'bo', 'ca'];
-  let pat; for (let t = 0; t < 40; t++) { pat = shuffle(base); if (pat.every((x, i) => !i || x !== pat[i - 1])) break; }
-  const used = new Set(); let idx = 0;
-  const pickFrom = (list, avoid, grp, clash) => { let L = grp ? list.filter(r => r.g === grp) : list; if (!L.length) L = list;
-    if (clash && clash.length) { const L2 = L.filter(r => !r.tg.some(t => clash.includes(t))); if (L2.length > 3) L = L2; }
-    return pickBest(L, ctx, new Set([...used, ...avoid])) || pickBest(L, ctx, new Set(avoid)); };
-  for (let d = 0; d < 7; d++) {
-    const group = [pat[idx++], pat[idx++]];
-    let best = null, bd = 1e9;
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const day = {}, localUsed = new Set();
-      const add = (s, r) => { if (!r) return; (day[s] = day[s] || []).push(r.id); localUsed.add(r.id); };
-      const b = pickFrom(bfast.length ? bfast : bowls, localUsed); add('sang', b);
-      ['trua', 'toi'].forEach((s, si) => {
-        if (bowls.length && Math.random() < .18 && !S.diet.noRice) { add(s, pickFrom(bowls, localUsed)); return; }
-        const mn = pickFrom(mains.length ? mains : bowls, localUsed, group[si]); add(s, mn);
-        const clash = mn ? mn.tg.filter(t => ['s', 'e', 'pk', 'bf', 'sh'].includes(t)) : [];
-        if (si === 0) add(s, pickFrom(veg.length ? veg : soups, localUsed, null, clash)); else add(s, pickFrom(soups.length ? soups : veg, localUsed, null, clash));
-        if (si === 0 && soups.length && Math.random() < .35) add(s, pickFrom(soups, localUsed, null, clash));
-        add(s, BY[RICE]);
-      });
-      let k = 0; for (const s in day) for (const id of day[s]) k += BY[id].k;
-      const dist = Math.abs(k - S.target); if (dist < bd) { bd = dist; best = day; }
-    }
-    // thiếu năng lượng: thêm bát cơm
-    let k = 0; for (const s in best) for (const id of best[s]) k += BY[id].k;
-    for (const s of ['trua', 'toi']) if (k < S.target * .85 && (best[s] || []).includes(RICE)) { best[s].push(RICE); k += BY[RICE].k; }
-    for (const s of ['sang', 'trua', 'toi']) { if (keep && pget(d, s).length) continue; (S.plan[d] = S.plan[d] || {})[s] = best[s] || []; (best[s] || []).forEach(id => used.add(id)); }
-  }
-  save(); render(); toast('Đã gợi ý thực đơn cả tuần');
-}
-function planText() {
-  const out = ['📅 THỰC ĐƠN TUẦN', ''];
-  DAYS.forEach((dn, d) => { const t = dayTotals(d); out.push(`${dn} (${nfmt(t.k)} kcal)`); SLOTS.forEach(s => { const ids = pget(d, s[0]); if (ids.length) { const c = {}; ids.forEach(i => c[i] = (c[i] || 0) + 1); out.push(`  ${s[2]} ${s[1]}: ` + Object.entries(c).map(([i, n]) => BY[i].n + (n > 1 ? ' ×' + n : '')).join(' · ')); } }); out.push(''); });
-  return out.join('\n');
-}
 
 /* ============ Đi chợ ============ */
 function shopEntries() {
   const e = [];
   for (const [id, n] of Object.entries(S.basket)) e.push({ id, n });
-  if (S.incPlan) for (let d = 0; d < 7; d++) for (const s of SLOTS) for (const id of pget(d, s[0])) e.push({ id, n: S.people });
+  if (S.incPlan) for (let d = 0; d < 7; d++) for (const sl of SLOTS_ALL) for (const en of pget(d, sl[0])) { const q = pe(en); e.push({ id: q.id, n: S.people * q.x }); }
   return e;
 }
 function aggregate(entries) {
@@ -514,8 +423,8 @@ const ACT = {
   bn: (d) => { S.basket[d.id] = Math.min(24, Math.max(1, S.basket[d.id] + +d.d)); save(); render(); },
   basketclear: () => { if (confirm('Bỏ hết các món trong giỏ?')) { S.basket = {}; save(); render(); } },
   addplan: (d) => { M = { type: 'plan', id: d.id }; showModal(); },
-  padd: (d, el) => { padd(+d.d, d.s, d.id); toast(`Đã thêm vào ${DAYS[+d.d]} · ${SLOTS.find(x => x[0] === d.s)[1]}`); if (M?.type === 'plan') showModal(); },
-  prem: (d) => { prem(+d.d, d.s, d.id); render(); },
+  padd: (d, el) => { padd(+d.d, d.s, d.id); toast(`Đã thêm vào ${DAYS[+d.d]} · ${SLOT_NAME[d.s][1]}`); if (M?.type === 'plan') showModal(); },
+  prem: (d) => { prem(+d.d, d.s, d.e); render(); },
   pick: (d) => { M = { type: 'pick', d: +d.d, s: d.s, q: '', g: '' }; showModal(); },
   pg: (d) => { M.g = d.v; showModal(); },
   auto: () => { if (Object.keys(S.plan).length && !confirm('Thay thế toàn bộ thực đơn hiện tại bằng gợi ý mới?')) return; S.plan = {}; autoPlan(false); },
@@ -594,5 +503,3 @@ document.addEventListener('keydown', e => {
 });
 window.addEventListener('hashchange', () => { const m = location.hash.match(/^#\/mon\/(.+)$/); if (m && BY[m[1]] && !(M && M.id === m[1])) openDish(m[1]); });
 
-applyTheme(); render();
-{ const m = location.hash.match(/^#\/mon\/(.+)$/); if (m && BY[m[1]]) openDish(m[1]); }
