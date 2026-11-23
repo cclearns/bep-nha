@@ -170,7 +170,7 @@ function tagsOf(r) {
 }
 function card(r, extra) {
   const g = GM[r.g], fav = S.fav[r.id], inB = S.basket[r.id], h = S.hist[r.id];
-  return `<article class="card"><div class="band" style="background:${g.c}"></div>
+  return `<article class="card" style="--gc:${g.c}"><div class="band" style="background:${g.c}"></div>
   <div class="body" data-act="open" data-id="${r.id}"><span class="emo">${g.e}</span><h3>${esc(r.n)}</h3>
   <div class="meta"><span>⏱ <b>${r.t}'</b></span><span>🔥 <b>${r.k}</b> kcal</span><span>${['', 'Dễ', 'Vừa', 'Khó'][r.d]}</span>${h && daysAgo(h) < 30 ? `<span>🍳 ${daysAgo(h) ? daysAgo(h) + ' ngày trước' : 'hôm nay'}</span>` : ''}</div>
   <div class="tags">${tagsOf(r)}</div>${extra ? `<div class="note" style="margin-top:8px">${extra}</div>` : ''}</div>
@@ -182,7 +182,7 @@ function card(r, extra) {
 /* ============ Món ăn ============ */
 function viewBrowse() {
   const nf = F.oc.length + F.c.length + F.g.length + F.r.length + F.m.length + (F.t ? 1 : 0) + (F.d ? 1 : 0) + F.mood.length + (F.ph ? 1 : 0) + (F.fav ? 1 : 0) + Object.values(S.diet).filter(Boolean).length;
-  return `<div class="h-sec"><h2>Chọn món</h2><p>${REC.length} món: cơm nhà Việt và món Nhật, Hàn, Trung, Âu… dễ nấu · lọc theo nhóm thực phẩm và cách nấu</p></div>
+  return `<div class="h-sec"><h2>Chọn món 🍚</h2><p>${REC.length} món: cơm nhà Việt và món Nhật, Hàn, Trung, Âu… dễ nấu · lọc theo nhóm thực phẩm và cách nấu</p></div>
   <div class="browse"><aside class="filters ${F.open ? 'open' : ''}" id="filters">${filtersHTML()}</aside>
   <section><div class="row" style="margin-bottom:10px"><div class="search" style="flex:1;min-width:200px"><input id="q" type="search" placeholder="Tìm món hoặc nguyên liệu (vd: cà chua, gà, sả…)" value="${esc(F.q)}" aria-label="Tìm món"></div>
   <button class="btn f-toggle" data-act="ftoggle">⚙ Bộ lọc${nf ? ` (${nf})` : ''}</button></div>
@@ -284,7 +284,7 @@ function viewShop() {
   const ents = Object.entries(S.basket), nPlan = shopEntries().length - ents.length;
   const { byA, hidden } = shopList(), aisles = Object.keys(AIS).filter(a => byA[a]);
   const total = aisles.reduce((a, k) => a + byA[k].length, 0), done = aisles.reduce((a, k) => a + byA[k].filter(o => S.bought[o.id]).length, 0);
-  return `<div class="h-sec"><h2>Đi chợ</h2><p>Chọn nhiều món, app gộp nguyên liệu trùng thành một danh sách</p></div>
+  return `<div class="h-sec"><h2>Đi chợ 🛒</h2><p>Chọn nhiều món, app gộp nguyên liệu trùng thành một danh sách</p></div>
   <div class="two w"><div><div class="panel"><h3>🍽 Món đã chọn (${ents.length})</h3>
   ${ents.length ? ents.map(([id, n]) => { const r = BY[id]; return r ? `<div class="dish-row"><span class="nm" data-act="open" data-id="${id}">${GM[r.g].e} ${esc(r.n)}</span><div class="stepper sm"><button data-act="bn" data-id="${id}" data-d="-1" aria-label="Giảm">−</button><span>${n} phần</span><button data-act="bn" data-id="${id}" data-d="1" aria-label="Tăng">+</button></div><button class="xbtn" data-act="basket" data-id="${id}" aria-label="Bỏ">✕</button></div>` : ''; }).join('') : `<p class="note">Chưa chọn món nào. Vào tab <b>Món ăn</b> và bấm “🛒 Đi chợ” trên món bạn muốn nấu.</p>`}
   <label class="switch"><input type="checkbox" data-bind="incPlan" ${S.incPlan ? 'checked' : ''}> Gồm cả thực đơn tuần (${nPlan} món × ${S.people} người)</label>
@@ -307,7 +307,7 @@ function viewFridge() {
   const have = S.fridge, nonSeas = Object.keys(ING).filter(i => !isSeas(i)), q = norm(FR.q);
   const byA = {}; nonSeas.filter(i => !q || norm(ING[i].n).includes(q)).forEach(i => (byA[ING[i].a] = byA[ING[i].a] || []).push(i));
   const nHave = Object.keys(have).length;
-  return `<div class="h-sec"><h2>Tủ lạnh có gì?</h2><p>Chọn nguyên liệu đang có, app gợi ý món nấu được ngay</p></div>
+  return `<div class="h-sec"><h2>Tủ lạnh có gì? 🧊</h2><p>Chọn nguyên liệu đang có, app gợi ý món nấu được ngay</p></div>
   <div class="sticky-act only-m"><button class="btn primary" data-act="frgo">Xem món gợi ý (${nHave ? 'đã chọn ' + nHave : 'chọn nguyên liệu'}) ↓</button></div><div class="two w"><div class="panel scrollp"><div class="search" style="margin-bottom:10px"><input id="fq" type="search" placeholder="Tìm nguyên liệu…" value="${esc(FR.q)}"></div>
   <div class="row" style="margin-bottom:10px"><span class="note">Đã chọn <b>${nHave}</b> · giả định luôn có dầu, đường, muối, nước mắm, nước tương, tiêu, hạt nêm</span><button class="btn sm ghost" data-act="frclear">Bỏ chọn</button></div>
   ${Object.keys(AIS).filter(a => byA[a]).map(a => `<div class="fgroup"><h4>${AIS[a]}</h4><div class="chips">${byA[a].map(i => chip('fr', `data-id="${i}"`, have[i], esc(ING[i].n), 'sm leaf')).join('')}</div></div>`).join('')}</div>
@@ -341,7 +341,7 @@ function viewToday() {
   if (!TODAY.meal) TODAY.meal = newMeal();
   const meal = TODAY.meal, items = Object.entries(meal).filter(([, r]) => r), kc = items.reduce((s, [, r]) => s + r.k, 0) + BY[RICE].k;
   const top = REC.filter(r => dietOK(r) && r.id !== RICE && (ph || S.moods.length)).map(r => [score(r, ctx), r]).sort((x, y) => y[0] - x[0]).slice(0, 9).map(x => x[1]);
-  return `<div class="h-sec"><h2>Hôm nay bạn thế nào?</h2><p>Gợi ý món theo chu kỳ và tâm trạng. Dữ liệu chỉ lưu trên máy bạn.</p></div>
+  return `<div class="h-sec"><h2>Hôm nay bạn thế nào? 🌸</h2><p>Gợi ý món theo chu kỳ và tâm trạng. Dữ liệu chỉ lưu trên máy bạn.</p></div>
   <div class="two"><div class="panel"><h3>🌸 Giai đoạn chu kỳ</h3>
   <div class="phases">${Object.entries(PH).map(([k, v]) => `<button class="phase" data-act="phase" data-k="${k}" aria-pressed="${ph === k}"><span class="e">${v.e}</span><b>${v.s}</b><small>${v.range}</small></button>`).join('')}</div>
   ${ph ? `<div class="callout rose" style="margin-top:12px"><b>${PH[ph].e} ${PH[ph].n}</b><br>${PH[ph].d}</div>` : `<p class="note" style="margin-top:10px">Chọn một giai đoạn (hoặc nhập ngày đầu kỳ bên dưới) để nhận gợi ý. Bỏ trống nếu không muốn theo dõi.</p>`}

@@ -48,7 +48,7 @@ function optsHTML() {
 }
 const segHTML = () => `<div class="seg noprint" role="tablist" aria-label="Phạm vi thực đơn"><button data-act="pview" data-v="ngay" aria-pressed="${S.planView === 'ngay'}">📆 Cả ngày</button><button data-act="pview" data-v="tuan" aria-pressed="${S.planView === 'tuan'}">📅 Cả tuần</button></div>`;
 function viewPlan() {
-  return `<div class="h-sec"><h2>Thực đơn</h2><p>Chọn lượng calo, app tính món và khẩu phần cho đạt mục tiêu</p></div>${segHTML()}${S.planView === 'tuan' ? viewWeek() : viewDay()}`;
+  return `<div class="h-sec"><h2>Thực đơn 📅</h2><p>Chọn lượng calo, app tính món và khẩu phần cho đạt mục tiêu</p></div>${segHTML()}${S.planView === 'tuan' ? viewWeek() : viewDay()}`;
 }
 
 /* ---------- bộ giải: sinh nhiều phương án, chỉnh khẩu phần cho đạt calo, chọn phương án tốt nhất ---------- */
