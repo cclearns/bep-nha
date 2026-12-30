@@ -25,6 +25,26 @@ for line in open(os.path.join(SRC, 'ingredients.txt'), encoding='utf-8'):
     ING[i] = dict(id=i, n=name, a=aisle, u=unit, g=float(gpu), k=float(kcal), p=float(prot),
                   t=[t for t in tags.split(',') if t], pan=int(pantry))
 
+# béo / xơ / bột đường (ước tính): xem chú thích trong src/nutri.txt
+NUT = {}
+for line in open(os.path.join(SRC, 'nutri.txt'), encoding='utf-8'):
+    line = line.strip()
+    if line and not line.startswith('#'):
+        q = line.split('|')
+        assert q[0] in ING, 'nutri.txt: không có nguyên liệu ' + q[0]
+        NUT[q[0]] = (float(q[1]), float(q[2]), float(q[3]) if len(q) > 3 and q[3] else None)
+NUT_DEF = {'rau': (0.3, 2.0), 'cu': (0.2, 1.8), 'nam': (0.3, 2.0), 'bot': (1.0, 1.5)}
+for i, d in ING.items():
+    fat, fib, carb = NUT.get(i, (None, None, None))
+    if fat is None:
+        if d['a'] in ('thit', 'ca'):
+            fat, fib, carb = max(0.0, (d['k'] - 4 * d['p']) / 9), 0.0, 0.0
+        else:
+            fat, fib = NUT_DEF.get(d['a'], (0.0, 0.0))
+    if carb is None:
+        carb = max(fib, (d['k'] - 4 * d['p'] - 9 * fat) / 4, 0.0)
+    d['f'], d['c'], d['fb'] = fat, carb, fib
+
 # ---------- công thức ----------
 sys.path.insert(0, SRC)
 import families  # noqa
@@ -81,6 +101,7 @@ for src, line in lines:
         continue
     seen.add(rid)
     items, kcal, prot, tags, names = [], 0.0, 0.0, set(), []
+    fat = carb = fib = 0.0
     for tok in ing.split():
         try:
             iid, q = tok.split(':')
@@ -93,6 +114,7 @@ for src, line in lines:
         grams = q * d['g']
         kcal += grams * d['k'] / 100
         prot += grams * d['p'] / 100
+        fat += grams * d['f'] / 100; carb += grams * d['c'] / 100; fib += grams * d['fb'] / 100
         tags.update(d['t'])
         items.append([iid, q])
     sv = float(sv)
@@ -174,7 +196,7 @@ for src, line in lines:
     aisles = sorted({ING[i]['a'] for i in ids})
     recipes.append(dict(
         id=rid, n=name, g=grp, m=method, r=role, t=int(mins), d=int(diff), sv=sv, i=items, s=st,
-        tip=tip, sub=sub, k=ps, p=pp, cu=cuisine, oc=oc, tg=sorted((tags & {'m', 's', 'sh', 'e', 'f', 'n', 'd'}) | ({'pk'} if ids & PORK else set()) | ({'bf'} if ids & BEEF else set())),
+        tip=tip, sub=sub, k=ps, p=pp, f=round(fat / sv), c=round(carb / sv), fb=round(fib / sv, 1), cu=cuisine, oc=oc, tg=sorted((tags & {'m', 's', 'sh', 'e', 'f', 'n', 'd'}) | ({'pk'} if ids & PORK else set()) | ({'bf'} if ids & BEEF else set())),
         chay=not (tags & {'m', 's', 'f'}), ph=ph, mo=mood, ml=meals,
         feat={k: 1 for k, v in dict(hot=hot, salty=salty, fried=fried).items() if v},   # chỉ giữ cờ mà giao diện dùng
     ))
@@ -193,12 +215,15 @@ blob = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 
 tpl = open(os.path.join(SRC, 'template.html'), encoding='utf-8').read()
 css = open(os.path.join(SRC, 'style.css'), encoding='utf-8').read()
-js = '\n'.join(open(os.path.join(SRC, f), encoding='utf-8').read() for f in ('app.js', 'art.js', 'plan.js', 'init.js'))
+js = '\n'.join(open(os.path.join(SRC, f), encoding='utf-8').read() for f in ('app.js', 'art.js', 'plan.js', 'extra.js', 'init.js'))
 css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
 css = '\n'.join(l.strip() for l in css.splitlines() if l.strip())
 # dữ liệu để trong <script type="application/json"> và đọc bằng JSON.parse: trình duyệt phân tích nhanh hơn object literal lớn
 html = tpl.replace('/*CSS*/', css).replace('/*JS*/', js).replace('/*DATA*/', blob.replace('<', '\\u003c'))
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(html)
+import hashlib
+sw = open(os.path.join(SRC, 'sw.js'), encoding='utf-8').read().replace('bepnha-/*V*/', 'bepnha-' + hashlib.sha1(html.encode()).hexdigest()[:10])
+open(os.path.join(ROOT, 'sw.js'), 'w', encoding='utf-8').write(sw)
 
 from collections import Counter
 print(f'OK: {len(recipes)} món, {len(ING)} nguyên liệu, index.html {len(html)//1024} KB')

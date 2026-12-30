@@ -148,16 +148,16 @@ function fitDay(day, T, sh) {
   }
 }
 function dayMetrics(day) {
-  const m = { k: 0, p: 0, veg: 0, time: 0, core: {}, fried: 0, salty: 0, mains: [], ids: new Set() };
+  const m = { k: 0, p: 0, f: 0, c: 0, fb: 0, veg: 0, time: 0, core: {}, fried: 0, salty: 0, mains: [], ids: new Set() };
   for (const s in day) for (const it of day[s]) {
     const r = BY[it.id]; if (!r) continue;
-    m.k += r.k * it.x; m.p += r.p * it.x; m.veg += r._veg * it.x;
+    m.k += r.k * it.x; m.p += r.p * it.x; m.f += r.f * it.x; m.c += r.c * it.x; m.fb += r.fb * it.x; m.veg += r._veg * it.x;
     if (it.id !== RICE && !m.ids.has(it.id)) {
       m.ids.add(it.id); m.time += r.t; r._core.forEach(i => { m.core[i] = (m.core[i] || 0) + 1; });
       if (r.feat.fried) m.fried++; if (r.feat.salty) m.salty++; if (r.r === 'man' || r.r === 'bat') m.mains.push(r);
     }
   }
-  m.k = Math.round(m.k); m.p = Math.round(m.p); m.veg = Math.round(m.veg);
+  m.k = Math.round(m.k); m.p = Math.round(m.p); m.f = Math.round(m.f); m.c = Math.round(m.c); m.fb = Math.round(m.fb); m.veg = Math.round(m.veg);
   return m;
 }
 function evalDay(day, o) {
@@ -212,6 +212,9 @@ function insights(day, m) {
   const pNeed = Math.round(T * .15 / 4), pp = Math.round(m.p * 4 / Math.max(1, m.k) * 100);
   out.push([m.p >= pNeed, m.p >= pNeed ? `Đạm ${m.p} g (${pp}% năng lượng), đủ.` : `Đạm ${m.p} g (${pp}% năng lượng), hơi thấp, nên thêm trứng, đậu phụ, cá hoặc thịt nạc.`]);
   out.push([m.veg >= 300, m.veg >= 300 ? `Rau củ khoảng ${m.veg} g, đạt mức tối thiểu 300 g.` : `Rau củ chỉ khoảng ${m.veg} g, nên thêm một món rau hoặc canh rau.`]);
+  const fp = Math.round(m.f * 9 / Math.max(1, m.k) * 100);
+  out.push([fp >= 20 && fp <= 35, fp > 35 ? `Chất béo chiếm ${fp}% năng lượng, cao hơn khoảng khuyến nghị 20–35%.` : fp < 20 ? `Chất béo chỉ chiếm ${fp}% năng lượng, thấp hơn khoảng khuyến nghị 20–35%.` : `Chất béo chiếm ${fp}% năng lượng, trong khoảng khuyến nghị 20–35%.`]);
+  out.push([m.fb >= 25, m.fb >= 25 ? `Chất xơ khoảng ${m.fb} g, đạt mức khuyến nghị 25 g/ngày.` : `Chất xơ khoảng ${m.fb} g, dưới mức khuyến nghị 25 g/ngày; thêm rau, đậu hoặc ngũ cốc nguyên hạt.`]);
   if (m.fried > 1) out.push([false, `Có ${m.fried} món chiên rán trong ngày, nên đổi bớt sang hấp, luộc hoặc nướng.`]);
   if (m.salty > 2) out.push([false, `Có ${m.salty} món mặn đậm (nước mắm, đồ muối…), nên giảm bớt muối.`]);
   const ids = Object.keys(m.core), sharedN = ids.filter(i => m.core[i] > 1).map(i => ING[i].n.replace(/\s*\(.*\)/, '').toLowerCase());
@@ -225,11 +228,11 @@ function dayResult() {
   const buyNames = sp.buy.map(i => ING[i].n.replace(/\s*\(.*\)/, ''));
   return `<div class="panel dres"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="rl">Tổng cả ngày</div><div class="big-k"><b>${nfmt(m.k)}</b> / ${nfmt(T)} kcal</div></div>
   <span class="tag ${st.ok ? 'leaf' : st.cls === 'low' ? 'honey' : 'chili'} bigtag">${st.ok ? '✅' : st.cls === 'low' ? '⬇' : '⬆'} ${st.txt}</span></div>${bandBar(m.k, T)}
-  <div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="stat"><b>${m.p} g</b><small>đạm (${Math.round(m.p * 4 / Math.max(1, m.k) * 100)}%)</small></div><div class="stat"><b>${m.veg} g</b><small>rau củ</small></div>
+  <div class="stats"><div class="stat"><b>${m.p} g</b><small>đạm (${Math.round(m.p * 4 / Math.max(1, m.k) * 100)}%)</small></div><div class="stat"><b>${m.f} g</b><small>béo (${Math.round(m.f * 9 / Math.max(1, m.k) * 100)}%)</small></div><div class="stat"><b>${m.c} g</b><small>bột đường (${Math.round(m.c * 4 / Math.max(1, m.k) * 100)}%)</small></div><div class="stat"><b>${m.fb} g</b><small>chất xơ</small></div><div class="stat"><b>${m.veg} g</b><small>rau củ</small></div>
   <div class="stat"><b>${m.time}′</b><small>nấu</small></div><div class="stat"><b>${sp.ids.length}</b><small>nguyên liệu</small></div></div>
   <div class="row noprint">${st.ok ? '' : '<button class="btn sm leaf" data-act="dfit">⚖️ Cân chỉnh khẩu phần cho đạt</button>'}<button class="btn sm" data-act="dgen">🔀 Tính lại</button><button class="btn sm" data-act="dto">📅 Đưa vào thực đơn tuần</button><button class="btn sm" data-act="dbasket">🛒 Đi chợ</button><button class="btn sm" data-act="dcopy">📋 Sao chép</button></div></div>
   ${keys.map(k => { const sk = (day[k] || []).reduce((a, it) => a + (BY[it.id] ? BY[it.id].k * it.x : 0), 0), sn = SLOT_NAME[k];
-    return `<div class="panel dslot"><div class="sh"><span>${sn[2]} ${sn[1]}</span><span>${nfmt(sk)} kcal <small class="note">(bữa này nên ≈ ${nfmt(sh[k] * T)})</small></span></div>${(day[k] || []).map((it, i) => ditem(k, i, it)).join('')}<button class="addbtn" data-act="dpickopen" data-s="${k}">＋ Thêm món</button></div>`; }).join('')}
+    return `<div class="panel dslot"><div class="sh"><span>${sn[2]} ${sn[1]} <button class="btn sm noprint" data-act="cookslot" data-s="${k}">▶ Nấu bữa này</button></span><span>${nfmt(sk)} kcal <small class="note">(bữa này nên ≈ ${nfmt(sh[k] * T)})</small></span></div>${(day[k] || []).map((it, i) => ditem(k, i, it)).join('')}<button class="addbtn" data-act="dpickopen" data-s="${k}">＋ Thêm món</button></div>`; }).join('')}
   <div class="panel"><h3>🛍 Nguyên liệu cần mua cho ${S.people} người</h3><p class="note" style="margin-top:-4px">${sp.buy.length} loại cần mua${sp.have.length ? `, ${sp.have.length} loại đã có trong tủ lạnh` : ''}. Gia vị cơ bản (dầu, đường, muối…) không tính.</p>
   <div class="chips">${buyNames.slice(0, 24).map(n => `<span class="tag">${esc(n)}</span>`).join('')}${buyNames.length > 24 ? `<span class="tag">+${buyNames.length - 24}</span>` : ''}${sp.have.map(i => `<span class="tag leaf">🧊 ${esc(ING[i].n.replace(/\s*\(.*\)/, ''))}</span>`).join('')}</div></div>
   <div class="panel"><h3>💡 Nhận xét</h3><ul class="ins">${insights(day, m).map(([ok, t]) => `<li class="${ok ? 'ok' : 'warn'}">${ok ? '✓' : '!'} ${esc(t)}</li>`).join('')}</ul></div>`;
@@ -282,8 +285,8 @@ const pickList = (L, d, s) => { const act = d === 'D' ? 'dpick' : 'padd'; return
 
 /* ---------- Cả tuần ---------- */
 function dayTotals(d) {
-  let k = 0, p = 0; for (const s of SLOTS_ALL) for (const e of pget(d, s[0])) { const q = pe(e), r = BY[q.id]; if (r) { k += r.k * q.x; p += r.p * q.x; } }
-  return { k: Math.round(k), p: Math.round(p) };
+  let k = 0, p = 0, fb = 0; for (const s of SLOTS_ALL) for (const e of pget(d, s[0])) { const q = pe(e), r = BY[q.id]; if (r) { k += r.k * q.x; p += r.p * q.x; fb += r.fb * q.x; } }
+  return { k: Math.round(k), p: Math.round(p), fb: Math.round(fb) };
 }
 function slotHTML(d, s) {
   const es = pget(d, s[0]), cnt = {}; es.forEach(e => cnt[e] = (cnt[e] || 0) + 1);
@@ -299,9 +302,9 @@ function viewWeek() {
   for (let d = 0; d < 7; d++) for (const s of SLOTS_ALL) for (const e of pget(d, s[0])) { const r = BY[pe(e).id]; if (r && (r.r === 'man' || r.r === 'bat')) gcount[r.g] = (gcount[r.g] || 0) + 1; }
   return `<div class="two w"><div><div class="panel"><h3>🔥 Lượng calo mục tiêu mỗi ngày</h3>${kpickHTML()}</div><div class="panel noprint">${optsHTML()}</div></div>
   <div><div class="panel noprint" style="margin-bottom:14px"><div class="row"><button class="btn primary" data-act="auto">✨ Gợi ý cả tuần</button><button class="btn" data-act="autokeep">Chỉ điền ô trống</button>
-  <button class="btn" data-act="plan2shop">🛒 Lập danh sách đi chợ</button><button class="btn" data-act="plancopy">📋 Sao chép</button><button class="btn" data-act="print">🖨 In</button><button class="btn danger" data-act="plannew">Xóa tuần</button></div>
+  <button class="btn" data-act="plan2shop">🛒 Lập danh sách đi chợ</button><button class="btn" data-act="plancopy">📋 Sao chép</button><button class="btn" data-act="planshare">🔗 Chia sẻ liên kết</button><button class="btn" data-act="print">🖨 In</button><button class="btn danger" data-act="plannew">Xóa tuần</button></div>
   ${filled.length ? `<div class="sum" style="margin-top:12px"><span><b>${nfmt(avg)}</b> kcal/ngày TB</span><span><b>${okDays}</b>/${filled.length} ngày đạt ±${TOL} kcal</span>${Object.entries(gcount).sort((a, b) => b[1] - a[1]).map(([g, c]) => `<span class="tag">${GM[g].e} ${GM[g].n} ×${c}</span>`).join('')}</div>` : ''}</div>
-  <div class="pgrid">${DAYS.map((dn, d) => { const t = tot[d], st = stat(t.k, T); return `<div class="day ${d === todayIdx ? 'today' : ''}"><h3>${dn}${d === todayIdx ? ' · hôm nay' : ''}<small>${nfmt(t.k)} kcal · ${t.p} g đạm</small></h3>
+  <div class="pgrid">${DAYS.map((dn, d) => { const t = tot[d], st = stat(t.k, T); return `<div class="day ${d === todayIdx ? 'today' : ''}"><h3>${dn}${d === todayIdx ? ' · hôm nay' : ''}<small>${nfmt(t.k)} kcal · ${t.p} g đạm · ${t.fb} g xơ</small></h3>
   ${bandBar(t.k, T)}${t.k ? `<div class="note" style="margin:-2px 0 4px;font-weight:600;color:var(--${st.ok ? 'leaf' : st.cls === 'low' ? 'honey' : 'chili'})">${st.ok ? '✅' : st.cls === 'low' ? '⬇' : '⬆'} ${st.txt}</div>` : ''}${AS.map(s => slotHTML(d, s)).join('')}</div>`; }).join('')}</div></div></div>
   <p class="disc">Calo tính cho 1 người, theo phần ăn trong công thức. Chỉ mang tính tham khảo, không thay thế tư vấn dinh dưỡng.</p>`;
 }

@@ -423,3 +423,39 @@ body{background-color:var(--bg);background-image:radial-gradient(circle at 1px 1
 .hero .tags{flex:1}
 .card{content-visibility:auto;contain-intrinsic-size:auto 210px}
 @media print{.art{display:none}}
+
+/* chế độ nấu: toàn màn hình, không làm phiền */
+body.cooking>:not(.cook){visibility:hidden}
+.cook{z-index:300;height:100dvh;padding-top:env(safe-area-inset-top)}
+.cook .cbar{padding:8px 12px;gap:8px;border-bottom:0;background:var(--bg)}
+.cook .cbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--muted)}
+.cook .cbar .cnt{font-family:var(--font-display);font-size:18px;color:var(--chili);min-width:48px;text-align:right}
+.cook .prog{height:8px;border-block:var(--stroke) solid var(--pop-ink);box-sizing:content-box}
+.cook .cbody{max-width:1000px;padding:3vmin 6vw;justify-content:safe center}
+.cook .cstep{display:flex;flex-direction:column;gap:2.4vmin;align-items:flex-start}
+.cook .big{font-size:clamp(26px,5.4vmin,54px);line-height:1.32;text-wrap:pretty}
+.cook .big.short{font-size:clamp(30px,7vmin,68px)}
+.cook .big.long{font-size:clamp(21px,4vmin,38px)}
+.cook .tbtn{min-height:56px;font-size:clamp(17px,2.6vmin,22px);padding:10px 22px}
+.cook .cdish{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-size:clamp(17px,2.6vmin,24px);padding:6px 16px 6px 6px;border:var(--stroke) solid var(--pop-ink);border-radius:999px;background:var(--surface);box-shadow:4px 4px 0 var(--gc)}
+.cook .cdish small{font-family:var(--font);font-weight:600;font-size:.62em;color:var(--muted);margin-left:6px}
+.cook h4.cdish{display:inline-flex;padding:4px 14px;margin:14px 0 4px;font-size:16px;font-weight:400}
+.art.sm{width:44px;height:44px}
+.cook .cwait{font-weight:700;color:var(--muted);font-size:clamp(14px,2vmin,18px)}
+.cook .cwait.ok{color:var(--leaf)}
+.cook .cintro{align-self:center;width:100%;max-width:640px;margin-block:auto}
+.cook .timers{margin:0;padding:0 6vw 10px;justify-content:center}
+.cook .timers:empty{display:none}
+.timer{cursor:pointer;color:var(--ink);font-size:22px}
+.timer small{font:600 12px var(--font);margin-left:4px}
+.cook .cfoot{border-top:0;background:var(--bg);gap:12px}
+.cook .cfoot .btn{min-height:64px;font-size:19px}
+.cook .cfoot .btn:first-child{flex:.45}
+/* ghi chú, đánh giá, chia sẻ */
+.stars{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.stars button{font-size:30px;line-height:1;background:none;border:0;padding:2px 3px;cursor:pointer;color:var(--line)}
+.stars button[aria-pressed=true]{color:var(--honey)}
+.stars .note{margin-left:10px}
+.notebox{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:var(--stroke) solid var(--pop-ink);border-radius:14px;padding:10px 12px;resize:vertical}
+.shday{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.dslot .sh .btn{margin-left:8px;min-height:30px;padding:2px 10px;font-size:12px}
