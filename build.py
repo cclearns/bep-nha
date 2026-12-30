@@ -98,18 +98,19 @@ for src, line in lines:
     sv = float(sv)
     st = [s.strip() for s in steps.split(';') if s.strip()]
     ids = {i for i, _ in items}
+    order = list(dict.fromkeys(i for i, _ in items))   # thứ tự trong công thức: kết quả build ổn định giữa các lần chạy
     ps = round(kcal / sv)
     pp = round(prot / sv)
 
     # ----- đặc điểm dinh dưỡng -----
-    strong = [i for i in ids if i in STRONG_FE]
-    weak_fe = [i for i in ids if 'fe' in ING[i]['t'] and i not in STRONG_FE]
-    warm = [i for i in ids if i in WARM_ING]
-    cool = [i for i in ids if i in COOL_ING]
-    mg = [i for i in ids if i in MG_ING]
-    b6 = [i for i in ids if i in B6_ING]
-    om = [i for i in ids if i in OM_ING]
-    comfort = [i for i in ids if i in CARB_COMFORT]
+    strong = [i for i in order if i in STRONG_FE]
+    weak_fe = [i for i in order if 'fe' in ING[i]['t'] and i not in STRONG_FE]
+    warm = [i for i in order if i in WARM_ING]
+    cool = [i for i in order if i in COOL_ING]
+    mg = [i for i in order if i in MG_ING]
+    b6 = [i for i in order if i in B6_ING]
+    om = [i for i in order if i in OM_ING]
+    comfort = [i for i in order if i in CARB_COMFORT]
     vegn = len([i for i in ids if i in VEG_ING])
     salty = 'sa' in tags and (any(i in ids for i in ('nuoc_mam', 'tom_kho', 'dua_chua', 'kim_chi', 'mam_tom', 'tuong_den', 'xuc_xich', 'mi_an_lien', 'gia_vi_lau_thai', 'miso', 'bacon', 'gochujang', 'tobanjan', 'curry_roux')))
     hot = 'hot' in tags
@@ -175,8 +176,11 @@ for src, line in lines:
         id=rid, n=name, g=grp, m=method, r=role, t=int(mins), d=int(diff), sv=sv, i=items, s=st,
         tip=tip, sub=sub, k=ps, p=pp, cu=cuisine, oc=oc, tg=sorted((tags & {'m', 's', 'sh', 'e', 'f', 'n', 'd'}) | ({'pk'} if ids & PORK else set()) | ({'bf'} if ids & BEEF else set())),
         chay=not (tags & {'m', 's', 'f'}), ph=ph, mo=mood, ml=meals,
-        feat=dict(fe=bool(strong), warm=bool(warm), cool=bool(cool), mg=bool(mg), om=bool(om), hot=hot, salty=bool(salty), fried=fried, veg=vegn >= 2),
+        feat={k: 1 for k, v in dict(hot=hot, salty=salty, fried=fried).items() if v},   # chỉ giữ cờ mà giao diện dùng
     ))
+    for ext in ('webp', 'jpg', 'png'):   # ảnh thật (tùy chọn): photos/<id>.webp|jpg|png
+        if os.path.exists(os.path.join(ROOT, 'photos', f'{rid}.{ext}')):
+            recipes[-1]['img'] = f'photos/{rid}.{ext}'; break
 
 if errors:
     print('\n'.join(errors))
@@ -189,8 +193,11 @@ blob = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 
 tpl = open(os.path.join(SRC, 'template.html'), encoding='utf-8').read()
 css = open(os.path.join(SRC, 'style.css'), encoding='utf-8').read()
-js = '\n'.join(open(os.path.join(SRC, f), encoding='utf-8').read() for f in ('app.js', 'plan.js', 'init.js'))
-html = tpl.replace('/*CSS*/', css).replace('/*JS*/', js).replace('/*DATA*/', 'const DATA=' + blob + ';')
+js = '\n'.join(open(os.path.join(SRC, f), encoding='utf-8').read() for f in ('app.js', 'art.js', 'plan.js', 'init.js'))
+css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+css = '\n'.join(l.strip() for l in css.splitlines() if l.strip())
+# dữ liệu để trong <script type="application/json"> và đọc bằng JSON.parse: trình duyệt phân tích nhanh hơn object literal lớn
+html = tpl.replace('/*CSS*/', css).replace('/*JS*/', js).replace('/*DATA*/', blob.replace('<', '\\u003c'))
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(html)
 
 from collections import Counter

@@ -7,6 +7,8 @@ Website tĩnh (một file `index.html`), giao diện tiếng Việt, responsive.
 - `src/ingredients.txt` — danh mục nguyên liệu (kcal, đạm / 100 g, khu vực chợ, thẻ dinh dưỡng).
 - `src/recipes/*.txt`, `src/families.py` — công thức (nguyên liệu có định lượng, các bước, mẹo, thay thế).
 - `src/template.html`, `src/style.css`, `src/app.js` — giao diện.
+- `src/art.js` — minh họa món ăn: SVG sinh tự động từ công thức (đồ đựng theo cách nấu, nguyên liệu chính theo định lượng).
+- `photos/<id-món>.webp|jpg|png` (tùy chọn) — ảnh thật; nếu có, `build.py` dùng ảnh thay cho hình vẽ. `id-món` là phần sau `#/mon/` trên thanh địa chỉ.
 - `build.py` — kiểm tra dữ liệu, tự tính calo/đạm, gắn thẻ chu kỳ/tâm trạng, đóng gói `index.html`.
 
 ## Build lại

@@ -3,6 +3,7 @@
 const $ = (s, e = document) => e.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+const DATA = JSON.parse(document.getElementById('data').textContent);
 const REC = DATA.rec, ING = DATA.ing, BY = Object.fromEntries(REC.map(r => [r.id, r]));
 REC.forEach(r => { r._s = norm(r.n + ' ' + r.i.map(([i]) => ING[i].n).join(' ')); });
 { const seed = new Date().toISOString().slice(0, 10); REC.forEach(r => { let h = 7; for (const c of r.id + seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; r._o = h; }); }
@@ -51,7 +52,9 @@ S.cycle = { ...DEF.cycle, ...(S.cycle || {}) };
 S.dayOpts = { ...DEF.dayOpts, ...(S.dayOpts || {}) };
 if (!S.fridge) S.fridge = Object.fromEntries([...TIPS_OK].map(i => [i, 1]));
 let saveT;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }, 150); };
+const flush = () => { clearTimeout(saveT); saveT = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(flush, 150); };
+addEventListener('pagehide', () => { if (saveT) flush(); });   // không mất thay đổi cuối khi đóng tab ngay
 const F = { q: '', oc: [], c: [], g: [], r: [], m: [], t: 0, d: 0, mood: [], ph: '', fav: false, sort: 'goi-y', n: 48, open: false };
 let M = null;      // modal hiện tại {type, ...}
 let TODAY = { meal: null };
@@ -138,8 +141,9 @@ function match(r) {
   return true;
 }
 function results() {
-  const L = REC.filter(match), ctx = { ph: F.ph || null, moods: F.mood };
-  const by = { 'goi-y': (a, b) => (ctx.ph || ctx.moods.length) ? score(b, ctx) - score(a, ctx) : a._o - b._o, nhanh: (a, b) => a.t - b.t, 'it-calo': (a, b) => a.k - b.k, dam: (a, b) => b.p - a.p, az: (a, b) => a.n.localeCompare(b.n, 'vi') };
+  const L = REC.filter(match), ctx = { ph: F.ph || null, moods: F.mood }, useSc = F.sort === 'goi-y' && (ctx.ph || ctx.moods.length);
+  if (useSc) for (const r of L) r._sc = score(r, ctx);   // chấm điểm 1 lần / món (score có yếu tố ngẫu nhiên, không gọi trong hàm so sánh)
+  const by = { 'goi-y': (a, b) => useSc ? b._sc - a._sc : a._o - b._o, nhanh: (a, b) => a.t - b.t, 'it-calo': (a, b) => a.k - b.k, dam: (a, b) => b.p - a.p, az: (a, b) => a.n.localeCompare(b.n, 'vi') };
   return L.sort(by[F.sort] || by['goi-y']);
 }
 
@@ -171,7 +175,7 @@ function tagsOf(r) {
 function card(r, extra) {
   const g = GM[r.g], fav = S.fav[r.id], inB = S.basket[r.id], h = S.hist[r.id];
   return `<article class="card" style="--gc:${g.c}"><div class="band" style="background:${g.c}"></div>
-  <div class="body" data-act="open" data-id="${r.id}"><span class="emo">${g.e}</span><h3>${esc(r.n)}</h3>
+  <div class="body" data-act="open" data-id="${r.id}">${art(r, 'emo')}<h3>${esc(r.n)}</h3>
   <div class="meta"><span>⏱ <b>${r.t}'</b></span><span>🔥 <b>${r.k}</b> kcal</span><span>${['', 'Dễ', 'Vừa', 'Khó'][r.d]}</span>${h && daysAgo(h) < 30 ? `<span>🍳 ${daysAgo(h) ? daysAgo(h) + ' ngày trước' : 'hôm nay'}</span>` : ''}</div>
   <div class="tags">${tagsOf(r)}</div>${extra ? `<div class="note" style="margin-top:8px">${extra}</div>` : ''}</div>
   <div class="foot"><button class="btn sm favbtn" style="flex:0 0 40px" data-act="fav" data-id="${r.id}" aria-pressed="${!!fav}" aria-label="Yêu thích">${fav ? '♥' : '♡'}</button>
@@ -212,7 +216,6 @@ function renderResults() {
   if (!L.length) { box.innerHTML = `<div class="empty"><div class="big">🍳</div><p>Không có món nào khớp bộ lọc.</p><button class="btn" data-act="fclear">Xóa bộ lọc</button></div>`; return; }
   const ph = F.ph || null, ctx = { ph, moods: F.mood };
   box.innerHTML = `<div class="grid">${L.slice(0, F.n).map(r => card(r, (ph || F.mood.length) ? why(r, ph, F.mood).join('<br>') : '')).join('')}</div>${L.length > F.n ? `<button class="btn more" data-act="more">Xem thêm (${L.length - F.n} món nữa)</button>` : ''}`;
-  const nf = $('#filters'); if (nf) nf.innerHTML = filtersHTML(); const qr = $('#qrow'); if (qr) qr.innerHTML = qrowHTML();
 }
 
 /* ============ chi tiết món ============ */
@@ -228,7 +231,7 @@ function dishModal() {
   return `<div class="ov" data-act="closeov"><div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(r.n)}">
   <header><h2>${g.e} ${esc(r.n)}</h2><button class="iconbtn" data-act="close" aria-label="Đóng">✕</button></header>
   <div class="content">
-    <div class="tags" style="margin-bottom:8px">${tagsOf(r)} <span class="tag">${GM[r.g].n}</span></div>
+    <div class="hero" style="--gc:${g.c}">${art(r, 'lg')}<div class="tags">${tagsOf(r)} <span class="tag">${GM[r.g].n}</span></div></div>
     <div class="stats"><div class="stat"><b>${r.t}'</b><small>Thời gian</small></div><div class="stat"><b>${['', 'Dễ', 'Vừa', 'Khó'][r.d]}</b><small>Độ khó</small></div>
     <div class="stat"><b>${r.k}</b><small>kcal / phần</small></div><div class="stat"><b>${r.p} g</b><small>đạm / phần</small></div></div>
     <div class="row" style="justify-content:space-between"><b>🛍 Nguyên liệu</b><div class="stepper sm"><button data-act="mn" data-d="-1" aria-label="Giảm">−</button><span>${n} phần</span><button data-act="mn" data-d="1" aria-label="Tăng">+</button></div></div>
@@ -354,7 +357,7 @@ function viewToday() {
   <div class="panel"><h3>😊 Tâm trạng hôm nay</h3><div class="chips">${MOODS.map(m => chip('mood', `data-k="${m[0]}"`, S.moods.includes(m[0]), `${m[1]} ${m[2]}`)).join('')}</div>
   <p class="note" style="margin-top:10px">Chọn nhiều cũng được. Ví dụ “mệt mỏi” sẽ ưu tiên món nhiều đạm, giàu sắt; “lười nấu” ưu tiên món dưới 30 phút.</p></div></div>
   <div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🍽 Gợi ý bữa cơm</h3><div class="row"><button class="btn sm primary" data-act="shuffle">🔀 Xáo trộn</button></div></div>
-  <div class="meal" style="margin-top:12px">${items.map(([k, r]) => `<div class="mrow"><span class="e">${GM[r.g].e}</span><div style="flex:1"><div class="rl">${RM[r.r]}</div><h4 data-act="open" data-id="${r.id}">${esc(r.n)}</h4><div class="note">${r.t}' · ${r.k} kcal${why(r, ph, S.moods).length ? '<br>' + why(r, ph, S.moods).map(esc).join('<br>') : ''}</div></div><button class="btn sm" data-act="swap" data-k="${k}" aria-label="Đổi món">🔄</button></div>`).join('')}</div>
+  <div class="meal" style="margin-top:12px">${items.map(([k, r]) => `<div class="mrow">${art(r, 'md')}<div style="flex:1"><div class="rl">${RM[r.r]}</div><h4 data-act="open" data-id="${r.id}">${esc(r.n)}</h4><div class="note">${r.t}' · ${r.k} kcal${why(r, ph, S.moods).length ? '<br>' + why(r, ph, S.moods).map(esc).join('<br>') : ''}</div></div><button class="btn sm" data-act="swap" data-k="${k}" aria-label="Đổi món">🔄</button></div>`).join('')}</div>
   <div class="row" style="margin-top:12px;justify-content:space-between"><span><b>${nfmt(kc)} kcal</b> <span class="note">/ người, gồm 1 bát cơm</span></span>
   <div class="row"><button class="btn sm" data-act="mealplan" data-s="trua">📅 Vào bữa trưa nay</button><button class="btn sm" data-act="mealplan" data-s="toi">📅 Vào bữa tối nay</button><button class="btn sm leaf" data-act="mealbasket">🛒 Đi chợ cho bữa này</button></div></div></div>
   ${top.length ? `<div class="h-sec" style="margin-top:18px"><h2 style="font-size:18px">Món hợp nhất với bạn lúc này</h2></div><div class="grid">${top.map(r => card(r, why(r, ph, S.moods).join('<br>'))).join('')}</div>` : ''}`;
@@ -463,12 +466,12 @@ const ACT = {
   tstart: (d) => { C.timers.push({ end: Date.now() + d.m * 60000, label: d.l, left: d.m * 60 }); updateTimers(); },
   tdel: (d) => { C.timers.splice(+d.i, 1); $('#timers').innerHTML = timersHTML(); }
 };
-function syncFilters() { const f = $('#filters'); if (!f) return render(); f.innerHTML = filtersHTML(); renderResults(); const n = $('.f-toggle'); }
+function syncFilters() { const f = $('#filters'); if (!f) return render(); f.innerHTML = filtersHTML(); const qr = $('#qrow'); if (qr) qr.innerHTML = qrowHTML(); renderResults(); }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.tagName === 'A') e.preventDefault();
   if (el.tagName === 'INPUT' && el.type === 'checkbox') return;   // xử lý ở 'change'
-  const fn = ACT[el.dataset.act]; if (fn) { fn(el.dataset, el, e); if (el.dataset.keep) { } }
+  const fn = ACT[el.dataset.act]; if (fn) fn(el.dataset, el, e);
 });
 document.addEventListener('change', e => {
   const el = e.target;
@@ -486,9 +489,10 @@ document.addEventListener('change', e => {
   else if (k === 'theme') { S.theme = val; save(); applyTheme(); }
   else if (k.startsWith('p_')) { const p = S.profile = S.profile || {}; ({ p_sex: 'sex', p_age: 'age', p_h: 'h', p_w: 'w', p_act: 'act', p_goal: 'goal' })[k] && (p[({ p_sex: 'sex', p_age: 'age', p_h: 'h', p_w: 'w', p_act: 'act', p_goal: 'goal' })[k]] = val); save(); }
 });
+let qT;
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'q') { F.q = el.value; F.n = 48; renderResults(); }
+  if (el.id === 'q') { F.q = el.value; F.n = 48; clearTimeout(qT); qT = setTimeout(renderResults, 120); }
   else if (el.id === 'fq') { FR.q = el.value; const v = viewFridge(); const pos = el.selectionStart; $('#view').innerHTML = v; const n = $('#fq'); n.focus(); n.setSelectionRange(pos, pos); }
   else if (el.id === 'pq') { M.q = el.value; const L = (() => { const ctx = { ph: curPhase(), moods: [] }; return REC.filter(r => dietOK(r) && (!M.g || r.g === M.g) && (!M.q || norm(M.q).split(/\s+/).every(t => r._s.includes(t)))).map(r => [score(r, ctx) + (r.ml.includes(M.s) ? 2 : -1), r]).sort((a, b) => b[0] - a[0]).slice(0, 40).map(x => x[1]); })(); $('#plist').innerHTML = pickList(L, M.d, M.s); }
 });
