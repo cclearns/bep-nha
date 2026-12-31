@@ -1,0 +1,16 @@
+{
+  "name": "Bếp Nhà · Hôm nay ăn gì?",
+  "short_name": "Bếp Nhà",
+  "description": "Chọn món, lập thực đơn, đi chợ và nấu theo từng bước.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf6ee",
+  "theme_color": "#d9482b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
